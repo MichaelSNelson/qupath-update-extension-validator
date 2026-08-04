@@ -1,4 +1,6 @@
-# qupath-upgrade-scout
+# qupath-update-extension-validator
+
+_(CLI module: `scout` -- run as `python3 -m scout`.)_
 
 Point it at a set of QuPath extension repos and two QuPath versions; get a
 per-repo, evidence-backed worklist for the upgrade: what **broke**, what got
