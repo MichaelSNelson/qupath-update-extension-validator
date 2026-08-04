@@ -1,0 +1,47 @@
+# qupath-upgrade-scout config -- copy to config.yaml and edit.
+#
+# Two QuPath versions (old = baseline you are on, new = target you are moving to)
+# and the list of extension repos to scan. Paths are relative to THIS file.
+
+old:
+  label: "0.7.0"
+  # Resolve jars from the local Gradle cache by coordinate...
+  coordinates:
+    - io.github.qupath:qupath-core:0.7.0
+    - io.github.qupath:qupath-core-processing:0.7.0
+    - io.github.qupath:qupath-gui-fx:0.7.0
+  # ...or point at jar files / globs directly instead:
+  # paths:
+  #   - ~/qupath-jars/0.7.0/*.jar
+
+new:
+  label: "0.8.0"
+  coordinates:
+    - io.github.qupath:qupath-core:0.8.0
+    - io.github.qupath:qupath-core-processing:0.8.0
+    - io.github.qupath:qupath-gui-fx:0.8.0
+
+# Owner-package prefixes that count as "QuPath API" (dotted or slashed).
+packages: ["qupath."]
+
+# The target QuPath version's required build JDK. Preflight flags any repo whose
+# build.gradle.kts / CI workflow pins a lower Java. Omit to skip preflight.
+required_jdk: 21
+
+# Run the (slower) javap -v deprecation scan. Can also pass --deprecations on the CLI.
+deprecations: false
+
+output: ./reports
+
+repos:
+  - name: qupath-extension-qpsc
+    path: ../qupath-extension-qpsc
+    classes: build/classes/java/main        # relative to path; must be compiled first
+    workflows: .github/workflows/*.yml       # scanned by preflight
+
+  - name: qupath-extension-ppm
+    path: ../qupath-extension-ppm
+
+  - name: qupath-extension-tiles-to-pyramid
+    path: ../qupath-extension-tiles-to-pyramid
+  # ...add as many repos as you like.

@@ -1,0 +1,24 @@
+# Backtest: reconstruct the QuPath 0.6.0-rc4 -> 0.7.0-rc1 bump that QPSC already lived
+# through, to validate the tool. Jars are resolved from the local Gradle cache.
+old:
+  label: "0.6.0-rc4"
+  coordinates:
+    - io.github.qupath:qupath-core:0.6.0-rc4
+    - io.github.qupath:qupath-core-processing:0.6.0-rc4
+    - io.github.qupath:qupath-gui-fx:0.6.0-rc4
+new:
+  label: "0.7.0-rc1"
+  coordinates:
+    - io.github.qupath:qupath-core:0.7.0-rc1
+    - io.github.qupath:qupath-core-processing:0.7.0-rc1
+    - io.github.qupath:qupath-gui-fx:0.7.0-rc1
+
+packages: ["qupath."]
+required_jdk: 21
+deprecations: false
+output: ./reports/backtest-0.6-to-0.7
+
+repos:
+  - name: qupath-extension-qpsc
+    path: ../qupath-extension-qpsc
+    classes: build/classes/java/main
