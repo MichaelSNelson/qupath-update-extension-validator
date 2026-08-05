@@ -3,3 +3,4 @@ __pycache__/
 /reports/
 reverse.yaml
 .venv/
+qupath-jars/

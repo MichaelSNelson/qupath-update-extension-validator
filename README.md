@@ -83,6 +83,19 @@ roll-up table, and a machine-readable `summary.json` for CI or an agent.
 Each target repo must be **compiled** first (the footprint is read from
 `build/classes/java/main`): run its `./gradlew compileJava` before scanning.
 
+## Getting the QuPath jars
+
+QuPath publishes to the **SciJava** Maven repo (not Maven Central). If the version
+you want isn't already in your Gradle cache, fetch the library jars directly:
+
+```bash
+scripts/fetch-qupath-jars.sh 0.8.0 ./qupath-jars/0.8.0
+```
+
+then point the config's `paths:` at `./qupath-jars/0.8.0/*.jar`. A ready sweep config
+for all the local extension repos is in
+[`configs/qupath-0.7-to-0.8.example.yaml`](configs/qupath-0.7-to-0.8.example.yaml).
+
 ## Config
 
 See [`config.example.yaml`](config.example.yaml). Minimal shape:

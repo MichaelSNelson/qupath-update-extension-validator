@@ -1,0 +1,44 @@
+# Ready-to-run config for the QuPath 0.7 -> 0.8 sweep across the local extension repos.
+#
+# One-time setup when 0.8.0 is released:
+#   scripts/fetch-qupath-jars.sh 0.7.0 ./qupath-jars/0.7.0
+#   scripts/fetch-qupath-jars.sh 0.8.0 ./qupath-jars/0.8.0
+#   # compile each repo against its CURRENT QuPath (footprint + seam need classes):
+#   for d in ../qupath-extension-*; do (cd "$d" && ./gradlew compileJava testClasses -q) || true; done
+# Then:
+#   python3 -m scout --config configs/qupath-0.7-to-0.8.example.yaml --deprecations --seam --migrate
+#
+# Repos without compiled classes are skipped with a note (not an error), so it is
+# fine to list more than you have built.
+
+old:
+  label: "0.7.0"
+  paths: ["./qupath-jars/0.7.0/*.jar"]
+new:
+  label: "0.8.0"
+  paths: ["./qupath-jars/0.8.0/*.jar"]
+
+packages: ["qupath."]
+required_jdk: 25          # QuPath 0.8's toolchain requirement -- adjust to the real value at release
+deprecations: true
+output: ./reports/0.7-to-0.8
+
+repos:
+  - { name: qupath-extension-qpsc,                     path: ../qupath-extension-qpsc }
+  - { name: qupath-extension-ppm,                      path: ../qupath-extension-ppm }
+  - { name: qupath-extension-tiles-to-pyramid,         path: ../qupath-extension-tiles-to-pyramid }
+  - { name: qupath-extension-cell-analysis-tools,      path: ../qupath-extension-cell-analysis-tools }
+  - { name: qupath-extension-dl-pixel-classifier,      path: ../qupath-extension-dl-pixel-classifier }
+  - { name: qupath-extension-cluster-3d-navigator,     path: ../qupath-extension-cluster-3d-navigator }
+  - { name: qupath-extension-confusion-matrix,         path: ../qupath-extension-confusion-matrix }
+  - { name: qupath-extension-dialog-manager,           path: ../qupath-extension-dialog-manager }
+  - { name: qupath-extension-classify-object-subset,   path: ../qupath-extension-classify-object-subset }
+  - { name: qupath-extension-image-export-toolkit,     path: ../qupath-extension-image-export-toolkit }
+  - { name: qupath-extension-ocr4labels,               path: ../qupath-extension-ocr4labels }
+  - { name: qupath-extension-project-metadata-browser, path: ../qupath-extension-project-metadata-browser }
+  - { name: qupath-extension-polyline-wand,            path: ../qupath-extension-polyline-wand }
+  - { name: qupath-extension-wizard-wand,              path: ../qupath-extension-wizard-wand }
+  - { name: qupath-extension-channel-names-viewer,     path: ../qupath-extension-channel-names-viewer }
+  - { name: qupath-extension-class-distribution,       path: ../qupath-extension-class-distribution }
+  - { name: qupath-extension-fiber-analysis,           path: ../qupath-extension-fiber-analysis }
+  - { name: qupath-extension-cellAPpose,               path: ../qupath-extension-cellAPpose }
