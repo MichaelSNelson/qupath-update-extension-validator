@@ -32,6 +32,33 @@ the PATH (plus PyYAML for the config). No japicmp/revapi jar to vendor, no netwo
 | **DEPRECATED** | API you call that is newly `@Deprecated` -- migrate (opt-in `--deprecations` scan) |
 | **OPPORTUNITY** | new public members added on classes you already use -- the `GeneralTools`-first policy, automated |
 | **Preflight** | Java-toolchain mismatches in `build.gradle.kts` / CI workflows vs the target version's required JDK |
+| **Seam coverage** | (opt-in `--seam`) what fraction of your QuPath API footprint is reachable from a test -- the residual behavioural-risk metric, with the uncovered seams ranked by call sites |
+
+## Seam-test coverage -- the residual-risk number
+
+Static API diff catches signatures, not semantics. A QuPath method that keeps its
+signature but changes behaviour breaks you silently, and the only defence is a test
+that exercises that seam. `--seam` quantifies your exposure:
+
+> seam coverage = (QuPath API symbols your production code calls that are reachable
+> from a test method) / (all QuPath API symbols your production code calls)
+
+It builds a static call graph from the compiled `main` + `test` classes (`javap -c`),
+BFS's from the test methods, and reports the covered fraction plus the **uncovered
+seams ranked by how many call sites depend on them**. A low number is a reliable
+alarm; a high number is "probably", not a proof (virtual dispatch is resolved to the
+static type; reflection edges are invisible). This is the metric that makes the
+"it compiles" vs "it behaves" gap measurable.
+
+## Agent-driven migration
+
+`--migrate` writes, per repo, a `<repo>.MIGRATION.md` runbook (ordered tasks with
+call sites, suggested replacements from a same-name-overload heuristic, and explicit
+human review gates) plus a machine-readable `<repo>.tasks.json`. Hand these to a
+coding agent using the ready-made [`AGENT_PROMPT.md`](AGENT_PROMPT.md) template: the
+agent does the mechanical edits, you own the gates (review the diff, run tests,
+re-run the validator until BROKEN hits zero, smoke-test). The tool never rewrites
+code or pushes anything itself.
 
 ## Install / requirements
 
@@ -46,6 +73,8 @@ No build step; run it from a checkout.
 python3 -m scout --config config.yaml            # scan all repos in the config
 python3 -m scout --config config.yaml --repo qupath-extension-qpsc   # just one
 python3 -m scout --config config.yaml --deprecations                 # add the (slower) deprecation scan
+python3 -m scout --config config.yaml --seam                         # add seam-test coverage
+python3 -m scout --config config.yaml --seam --migrate               # + agent-ready migration runbooks
 ```
 
 Reports land in the configured `output/` dir: one `<repo>.md` each, a `SUMMARY.md`
@@ -89,6 +118,9 @@ Add as many `repos:` as you like -- that is the "point it at N repos and run" pr
    and third-party code).
 3. **Diff + intersect** -- removed/added/deprecated members; cross with each footprint.
 4. **Preflight** -- grep build files + CI workflows for a JDK below the target's requirement.
+5. **Seam coverage** (`--seam`) -- static call graph over `main` + `test` classes; BFS from
+   test methods; a production QuPath call is covered if a reachable production method makes it.
+6. **Migration** (`--migrate`) -- render the impact into an agent-consumable runbook + tasks.
 
 ## The honest limitation
 
@@ -100,11 +132,14 @@ pinned to the QuPath boundary**. Treat a clean scout report as "it will compile,
 
 ## Status
 
-v1: footprint, API index + diff, intersection reports, deprecation scan, toolchain
-preflight, config-driven multi-repo runs, unit-tested intersection logic. See
-`tests/`. Roadmap (japicmp/revapi swap-in, an agent-driven migration workflow with
-review gates, a seam-test-coverage report) is in the design doc that ships with this
-tool's home project.
+Implemented: footprint, API index + diff, intersection reports (BROKEN / DEPRECATED /
+OPPORTUNITY), deprecation scan, toolchain preflight, **seam-test coverage** (`--seam`),
+**agent-driven migration runbooks** (`--migrate` + `AGENT_PROMPT.md`), config-driven
+multi-repo runs, and unit-tested intersection + seam + migration logic (see `tests/`).
+
+Roadmap: japicmp/revapi swap-in for binary-vs-source nuance; a transitive
+seam-coverage mode that follows interface/override edges; CI integration
+(fail on new BROKEN).
 
 ## License
 

@@ -41,6 +41,16 @@ def main(argv: List[str] | None = None) -> int:
         action="store_true",
         help="skip the added-API opportunity bucket",
     )
+    ap.add_argument(
+        "--seam",
+        action="store_true",
+        help="compute seam-test coverage (how much of each footprint is reachable from a test)",
+    )
+    ap.add_argument(
+        "--migrate",
+        action="store_true",
+        help="also emit an agent-consumable <repo>.MIGRATION.md + tasks.json per repo",
+    )
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
 
@@ -98,13 +108,30 @@ def main(argv: List[str] | None = None) -> int:
             continue
         syms = footprint(r.classes_path, api_classes)
         pf = preflight.run(r.path, conf.required_jdk, r.workflows)
+        seam_result = None
+        if args.seam:
+            from .seam import analyze as seam_analyze
+
+            seam_result = seam_analyze(r.classes_path, r.tests_path, api_classes)
         imp = assess(
-            r.name, syms, api_diff, used_added=not args.no_opportunities, preflight=pf
+            r.name,
+            syms,
+            api_diff,
+            used_added=not args.no_opportunities,
+            preflight=pf,
+            seam=seam_result,
         )
         impacts.append(imp)
+        seam_str = ""
+        if args.seam:
+            seam_str = (
+                f"  seam={imp.seam_pct:.0f}%"
+                if imp.seam_pct is not None
+                else "  seam=0%(no tests)"
+            )
         print(
             f"  {r.name}: footprint={imp.footprint_size}  broken={len(imp.broken)}  "
-            f"deprecated={len(imp.deprecated)}  opp={len(imp.opportunities)}  preflight={len(imp.preflight)}"
+            f"deprecated={len(imp.deprecated)}  opp={len(imp.opportunities)}  preflight={len(imp.preflight)}{seam_str}"
         )
 
     if not impacts:
@@ -112,6 +139,12 @@ def main(argv: List[str] | None = None) -> int:
         return 1
 
     write_reports(conf.output, impacts, api_diff)
+    if args.migrate:
+        from .migrate import write_migration
+
+        for imp in impacts:
+            write_migration(conf.output, imp, api_diff)
+        print("Migration runbooks written (<repo>.MIGRATION.md + tasks.json).")
     print(f"\nReports written to {conf.output}  (open SUMMARY.md)")
     total_broken = sum(len(i.broken) for i in impacts)
     return 1 if total_broken else 0

@@ -15,6 +15,7 @@ class RepoSpec:
     classes: str = (
         "build/classes/java/main"  # relative to path, or an absolute dir/jar-glob
     )
+    tests: str = "build/classes/java/test"  # relative to path; for seam coverage
     workflows: str = ".github/workflows/*.yml"
 
     @property
@@ -24,6 +25,15 @@ class RepoSpec:
             if os.path.isabs(self.classes)
             else os.path.join(self.path, self.classes)
         )
+
+    @property
+    def tests_path(self) -> Optional[str]:
+        p = (
+            self.tests
+            if os.path.isabs(self.tests)
+            else os.path.join(self.path, self.tests)
+        )
+        return p if os.path.isdir(p) else None
 
 
 @dataclass
@@ -58,6 +68,7 @@ def load(path: str) -> Config:
                 name=r["name"],
                 path=rp,
                 classes=r.get("classes", "build/classes/java/main"),
+                tests=r.get("tests", "build/classes/java/test"),
                 workflows=r.get("workflows", ".github/workflows/*.yml"),
             )
         )

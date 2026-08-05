@@ -367,3 +367,161 @@ def footprint(
             if cur_site:
                 sym.sites.add(cur_site)
     return symbols
+
+
+# ---------------------------------------------------------------------------
+# Static call graph (for seam-test coverage)
+# ---------------------------------------------------------------------------
+
+_INVOKE_RE = re.compile(r"//\s+(?:Method|InterfaceMethod|Field)\s+(\S+)")
+_BYTECODE_RE = re.compile(r"^\d+:")
+
+
+@dataclass
+class Node:
+    key: str  # "owner#name:desc" (owner dotted)
+    cls: str
+    is_test: bool
+    api: Set[str] = field(
+        default_factory=set
+    )  # QuPath API symbols ("owner#member") called here
+    internal: Set[str] = field(
+        default_factory=set
+    )  # callee node keys within the extension
+
+
+def _parse_invoke(ref: str, cur_class: str):
+    """Return (owner_dotted, 'name:desc') for an invoke/field ref, or None."""
+    if ":" not in ref:
+        return None
+    left, desc = ref.split(":", 1)
+    if "." in left:
+        owner_path, name = left.rsplit(".", 1)
+        owner = owner_path.replace("/", ".")
+    else:
+        owner, name = cur_class, left  # unqualified -> same-class call
+    name = name.strip('"')  # bytecode quotes special names: "<init>" -> <init>
+    return owner, f"{name}:{desc}"
+
+
+def build_callgraph(
+    dirs: List[str], api_classes: Set[str], chunk_size: int = 120
+) -> Dict[str, Node]:
+    """Build a static call graph over the extension classes in `dirs`.
+
+    dirs is [main_classes] or [main_classes, test_classes]; classes found in any
+    dir after the first are marked is_test. Edges to classes within the extension
+    (any dir) are `internal`; edges whose owner is a QuPath API class are recorded
+    as `api` symbols. `invokedynamic` lambda bodies (synthetic `lambda$m$N`) are
+    linked back to their enclosing method so coverage flows through lambdas.
+    """
+    test_classes: Set[str] = set()
+    per_dir: List[List[str]] = []
+    universe: Set[str] = set()
+    for i, d in enumerate(dirs):
+        names = _ext_classes(d)
+        per_dir.append(names)
+        universe.update(names)
+        if i > 0:
+            test_classes.update(names)
+
+    # javap prints modifiers before the keyword ("public final class X {"), so the
+    # class-header pattern must allow them -- an anchored (?:class|...) misses every
+    # public class and mis-attributes its methods.
+    class_hdr = re.compile(
+        r"^(?:(?:public|private|protected|final|abstract|static|sealed|non-sealed)\s+)*"
+        r"(?:class|interface|enum|record|@interface)\s+([\w.$]+)"
+    )
+    nodes: Dict[str, Node] = {}
+    for d, names in zip(dirs, per_dir):
+        for group in _chunk(names, chunk_size):
+            text = _run(["javap", "-cp", d, "-c", "-p", "-s", *group])
+            cur_class: Optional[str] = None
+            cur_simple = ""
+            prev_sig_line = ""
+            cur_node: Optional[Node] = None
+            for raw in text.splitlines():
+                s = raw.strip()
+                m = class_hdr.match(s)
+                if m and s.endswith("{"):
+                    cur_class = m.group(1)
+                    cur_simple = cur_class.split(".")[-1].split("$")[-1]
+                    prev_sig_line = ""
+                    cur_node = None
+                    continue
+                dm = _DESC_RE.match(raw)
+                if dm and cur_class is not None:
+                    name = _member_name(prev_sig_line, cur_simple, cur_class)
+                    if name:
+                        key = f"{cur_class}#{name}:{dm.group(1)}"
+                        cur_node = nodes.get(key)
+                        if cur_node is None:
+                            cur_node = Node(
+                                key=key,
+                                cls=cur_class,
+                                is_test=cur_class in test_classes,
+                            )
+                            nodes[key] = cur_node
+                    else:
+                        cur_node = None
+                    continue
+                im = _INVOKE_RE.search(raw)
+                if im and cur_node is not None:
+                    parsed = _parse_invoke(im.group(1), cur_class)
+                    if parsed:
+                        owner, member = parsed
+                        if owner in api_classes:
+                            cur_node.api.add(f"{owner}#{member}")
+                        elif owner in universe:
+                            cur_node.internal.add(f"{owner}#{member}")
+                    continue
+                if (
+                    s
+                    and not _BYTECODE_RE.match(s)
+                    and not s.startswith(
+                        (
+                            "descriptor:",
+                            "flags:",
+                            "Code:",
+                            "//",
+                            "#",
+                            "stack=",
+                            "Constant",
+                            "Runtime",
+                            "Signature:",
+                            "Exceptions:",
+                            "line ",
+                            "LineNumber",
+                            "Local",
+                            "StackMap",
+                            "BootstrapMethods",
+                            "InnerClasses",
+                            "default_",
+                        )
+                    )
+                ):
+                    prev_sig_line = s
+
+    _link_lambdas(nodes)
+    return nodes
+
+
+def _link_lambdas(nodes: Dict[str, Node]) -> None:
+    """Add internal edges from an enclosing method to its lambda synthetics so
+    coverage flows into `lambda$m$N` bodies (reached via invokedynamic, which the
+    bytecode-comment scan does not link)."""
+    by_class: Dict[str, List[str]] = {}
+    for key, n in nodes.items():
+        by_class.setdefault(n.cls, []).append(key)
+    for key, n in nodes.items():
+        name = key.split("#", 1)[1].split(":", 1)[0]
+        if not name.startswith("lambda$"):
+            continue
+        parts = name.split("$")
+        if len(parts) < 3:
+            continue
+        enclosing = parts[1]
+        for other in by_class.get(n.cls, []):
+            oname = other.split("#", 1)[1].split(":", 1)[0]
+            if oname == enclosing:
+                nodes[other].internal.add(key)
