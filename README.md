@@ -143,6 +143,25 @@ invisible here and will break quietly. The only defence is **characterization te
 pinned to the QuPath boundary**. Treat a clean scout report as "it will compile," not
 "it will behave" -- the residual risk lives in your test coverage at the API seam.
 
+There is a second blind spot worth naming, because it looks like nothing until it costs
+you an afternoon. Some QuPath methods are **not deprecated**, keep their signature
+forever, and behave correctly -- but log a warning telling you to call something else,
+based on the **argument value** at runtime:
+
+```java
+det.setPathClass(PathClass.getNullClass());
+// WARN  Please use PathObject.resetPathClass() instead of setting to
+//       PathClassFactory.NULL_CLASS
+```
+
+There is no bytecode signal here, so scout cannot see it by construction: nothing was
+removed, nothing was deprecated, no signature moved. It is invisible until an extension
+does it inside a per-object loop, at which point one warning becomes one warning *per
+detection* -- 67,228 identical lines on one 304k-cell run in our own code, burying every
+message that mattered. Finding this class needs a different input entirely (QuPath's
+source, and its `logger.warn` strings), and the fix pattern is to normalise the argument
+once at a choke point rather than trust every call site.
+
 ## Status
 
 Implemented: footprint, API index + diff, intersection reports (BROKEN / DEPRECATED /
