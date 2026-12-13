@@ -92,7 +92,9 @@ you want isn't already in your Gradle cache, fetch the library jars directly:
 scripts/fetch-qupath-jars.sh 0.8.0 ./qupath-jars/0.8.0
 ```
 
-then point the config's `paths:` at `./qupath-jars/0.8.0/*.jar`. A ready sweep config
+then point the config's `paths:` at those jars. Relative `paths:`, repo `path:` and
+`output:` values all resolve against the folder the config file is in, so a config in
+`configs/` uses `../qupath-jars/0.8.0/*.jar`. A ready sweep config
 for all the local extension repos is in
 [`configs/qupath-0.7-to-0.8.example.yaml`](configs/qupath-0.7-to-0.8.example.yaml).
 
@@ -142,6 +144,17 @@ signature but changes behaviour (a coordinate convention flips, a default change
 invisible here and will break quietly. The only defence is **characterization tests
 pinned to the QuPath boundary**. Treat a clean scout report as "it will compile," not
 "it will behave" -- the residual risk lives in your test coverage at the API seam.
+
+A real case: QuPath 0.7.1, a patch release, changed no signatures (scout reported zero
+BROKEN and zero DEPRECATED across 22 repos), yet every built-in `readRegion` started throwing
+`IOException` for requests that overhang the image, where 0.7.0 had padded them with zeros,
+and the deprecated `readBufferedImage` started throwing `UnsupportedOperationException`. For
+a patch release, read the QuPath source diff of the methods in your footprint as well
+(`git diff v0.7.0 v0.7.1 -- '*.java'` in a QuPath clone was 38 files).
+
+Patch releases also add API. Anything in OPPORTUNITY that is new in the patch cannot be
+used while your extensions still support the older version: the call fails with
+`NoSuchMethodError` on it.
 
 There is a second blind spot worth naming, because it looks like nothing until it costs
 you an afternoon. Some QuPath methods are **not deprecated**, keep their signature

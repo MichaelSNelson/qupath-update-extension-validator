@@ -1,0 +1,41 @@
+# QuPath 0.7.0 -> 0.7.1 sweep across the local extension repos (run 2026-12-13).
+# Jars: scripts/fetch-qupath-jars.sh 0.7.x ./qupath-jars/0.7.x qupath-extension-bioformats
+#       qupath-extension-script-editor qupath-extension-processing qupath-extension-svg qupath-extension-openslide
+# Static diff only: 0.7.1 also changes behavior with unchanged signatures (out-of-bounds
+# readRegion now throws IOException; readBufferedImage throws). See the 0.7.1 report in
+# claude-reports for those.
+old:
+  label: "0.7.0"
+  paths: ["../qupath-jars/0.7.0/*.jar"]
+new:
+  label: "0.7.1"
+  paths: ["../qupath-jars/0.7.1/*.jar"]
+
+packages: ["qupath."]
+required_jdk: 25
+deprecations: true
+output: ../reports/0.7.0-to-0.7.1
+
+repos:
+  - { name: cluster3d-core,                            path: ../../cluster3d-core }
+  - { name: qupath-extension-qpsc,                     path: ../../qupath-extension-qpsc }
+  - { name: qupath-extension-ppm,                      path: ../../qupath-extension-ppm }
+  - { name: qupath-extension-tiles-to-pyramid,         path: ../../qupath-extension-tiles-to-pyramid }
+  - { name: qupath-extension-cell-analysis-tools,      path: ../../qupath-extension-cell-analysis-tools }
+  - { name: qupath-extension-dl-pixel-classifier,      path: ../../qupath-extension-dl-pixel-classifier }
+  - { name: qupath-extension-cluster-3d-navigator,     path: ../../qupath-extension-cluster-3d-navigator }
+  - { name: qupath-extension-confusion-matrix,         path: ../../qupath-extension-confusion-matrix }
+  - { name: qupath-extension-dialog-manager,           path: ../../qupath-extension-dialog-manager }
+  - { name: qupath-extension-classify-object-subset,   path: ../../qupath-extension-classify-object-subset }
+  - { name: qupath-extension-image-export-toolkit,     path: ../../qupath-extension-image-export-toolkit }
+  - { name: qupath-extension-ocr4labels,               path: ../../qupath-extension-ocr4labels }
+  - { name: qupath-extension-project-metadata-browser, path: ../../qupath-extension-project-metadata-browser }
+  - { name: qupath-extension-project-tab-plus,         path: ../../qupath-extension-project-tab-plus }
+  - { name: qupath-extension-polyline-wand,            path: ../../qupath-extension-polyline-wand }
+  - { name: qupath-extension-wizard-wand,              path: ../../qupath-extension-wizard-wand }
+  - { name: qupath-extension-channel-names-viewer,     path: ../../qupath-extension-channel-names-viewer }
+  - { name: qupath-extension-class-distribution,       path: ../../qupath-extension-class-distribution }
+  - { name: qupath-extension-class-visibility,         path: ../../qupath-extension-class-visibility }
+  - { name: qupath-extension-fiber-analysis,           path: ../../qupath-extension-fiber-analysis }
+  - { name: qupath-extension-cellAPpose,               path: ../../qupath-extension-cellAPpose }
+  - { name: qupath-extension-unmixing,                 path: ../../qupath-extension-unmixing }

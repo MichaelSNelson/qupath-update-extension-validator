@@ -73,6 +73,17 @@ def load(path: str) -> Config:
             )
         )
 
+    for side in ("old", "new"):
+        paths = data[side].get("paths") or []
+        data[side]["paths"] = [
+            (
+                q
+                if os.path.isabs(os.path.expanduser(q))
+                else os.path.normpath(os.path.join(base, q))
+            )
+            for q in paths
+        ]
+
     prefixes = data.get("packages", ["qupath."])
     # normalize to slash form for jar scanning
     prefixes = [p.replace(".", "/") if not p.endswith("/") else p for p in prefixes]
